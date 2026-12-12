@@ -1,0 +1,45 @@
+name: Build APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: android-actions/setup-android@v3
+      - name: Build APK with Capacitor
+        run: |
+          mkdir -p app/www
+          cp -r index.html sw.js manifest.webmanifest js css img icons app/www/
+          cd app
+          npm init -y >/dev/null
+          npm i @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npx cap init "Sanni 18" lk.sanni18.game --web-dir www
+          npx cap add android
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i 's|android:name=".MainActivity"|android:name=".MainActivity" android:screenOrientation="sensorLandscape"|' $M
+          S=android/app/src/main/res/values/styles.xml
+          sed -i 's|<item name="windowNoTitle">true</item>|<item name="windowNoTitle">true</item><item name="android:windowFullscreen">true</item>|g' $S
+          rm -rf android/app/src/main/res/mipmap-anydpi-v26
+          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            cp www/icons/icon-512.png android/app/src/main/res/mipmap-$d/ic_launcher.png
+            cp www/icons/icon-512.png android/app/src/main/res/mipmap-$d/ic_launcher_round.png
+            cp www/icons/icon-512.png android/app/src/main/res/mipmap-$d/ic_launcher_foreground.png
+          done
+          npx cap sync android
+          cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk $GITHUB_WORKSPACE/Sanni18.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-${{ github.run_number }}
+          name: සන්නි 18 APK (${{ github.run_number }})
+          make_latest: true
+          files: Sanni18.apk
