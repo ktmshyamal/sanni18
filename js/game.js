@@ -2,6 +2,40 @@
 {
 const R = window.Rules, A = window.Art, Net = window.Net;
 const $ = s => document.querySelector(s);
+// ---- always-landscape: when the phone is held upright and the screen can't be locked, the whole page is turned 90° ----
+let ROT = false;
+const LW = () => ROT ? innerHeight : innerWidth, LH = () => ROT ? innerWidth : innerHeight;
+const LP = e => ROT ? { x: e.clientY, y: innerWidth - e.clientX } : { x: e.clientX, y: e.clientY };
+const LR = el => { const r = el.getBoundingClientRect(); return ROT ? { left: r.top, top: innerWidth - r.right, width: r.height, height: r.width } : r; };
+(function rotCss() {
+  const swapMQ = t => t.replace(/height/g, '\u0001').replace(/width/g, 'height').replace(/\u0001/g, 'width').replace(/landscape/g, '\u0002').replace(/portrait/g, 'landscape').replace(/\u0002/g, 'portrait');
+  const unit = t => t.replace(/(-?\d*\.?\d+)d?vh\b/g, 'calc(var(--LH) * $1 / 100)').replace(/(-?\d*\.?\d+)d?vw\b/g, 'calc(var(--LW) * $1 / 100)');
+  const pre = sel => sel.split(',').map(x => { x = x.trim(); return /^(html|:root)\b/.test(x) ? x.replace(/^(html|:root)/, '$1.rot') : /^body\b/.test(x) ? 'html.rot ' + x : 'html.rot ' + x; }).join(',');
+  const out = [];
+  const walk = (rules, mq) => {
+    for (const r of rules) {
+      if (r.type === 1) { const body = r.style.cssText; const sw = mq != null; if (sw || /v[hw]\b/.test(body)) out.push((mq ? '@media ' + mq + '{' : '') + pre(r.selectorText) + '{' + unit(body) + '}' + (mq ? '}' : '')); }
+      else if (r.type === 4) {
+        const mt = r.media.mediaText; walk(r.cssRules, swapMQ(r.conditionText || mt));
+        if (mq == null && !/\bnot\b|prefers-/.test(mt)) { try { r.media.mediaText = mt.split(',').map(m => `${m.trim()} and (orientation: landscape), ${m.trim()} and (min-width: 820px)`).join(', '); } catch (e) {} }
+      }
+    }
+  };
+  for (const sh of document.styleSheets) { try { walk(sh.cssRules, null); } catch (e) {} }
+  const st = document.createElement('style'); st.id = 'rotcss';
+  st.textContent = out.join('\n') + `
+html.rot,html.rot body{overflow:hidden}
+html.rot body{position:fixed;left:0;top:0;width:var(--LW);height:var(--LH);transform-origin:0 0;transform:rotate(90deg) translateY(-100%)}
+html.rot #rot{display:none!important}`;
+  document.head.appendChild(st);
+})();
+function applyRot() {
+  const r = innerHeight > innerWidth && innerWidth < 820;
+  if (r !== ROT) { ROT = r; document.documentElement.classList.toggle('rot', r); }
+  document.documentElement.style.setProperty('--LW', LW() + 'px'); document.documentElement.style.setProperty('--LH', LH() + 'px');
+}
+applyRot(); addEventListener('resize', applyRot);
+if (screen.orientation) screen.orientation.addEventListener && screen.orientation.addEventListener('change', () => setTimeout(() => dispatchEvent(new Event('resize')), 50));
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const store = { get(k, d) { try { const v = localStorage.getItem('sanni-' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('sanni-' + k, JSON.stringify(v)); } catch (e) {} } };
@@ -241,7 +275,7 @@ $('#howB').onclick = () => openOv('#how'); $('#howX').onclick = () => closeOv('#
   $('#fsT').onclick = () => { goLand(); sheet(null); };
   $('#chB').onclick = () => $('#chars').classList.remove('hide');
   $('#backB').onclick = () => { $('#menu').classList.remove('hide'); };
-  const layoutMenu = () => { const m = $('#mma'), W = innerWidth, H = innerHeight, r = 941 / 1672; let w = Math.max(W, H / r), h = w * r; m.style.width = w + 'px'; m.style.height = h + 'px'; m.style.top = Math.max(H - h, Math.min(0, H - h * .93)) + 'px'; };
+  const layoutMenu = () => { const m = $('#mma'), W = LW(), H = LH(), r = 941 / 1672; let w = Math.max(W, H / r), h = w * r; m.style.width = w + 'px'; m.style.height = h + 'px'; m.style.top = Math.max(H - h, Math.min(0, H - h * .93)) + 'px'; };
   layoutMenu(); addEventListener('resize', layoutMenu);
   const ms = store.get('stats', null); $('#mStats').textContent = ms && ms.g ? `සෙල්ලම් ${ms.g} · දිනුම් ${ms.w} · යකා ලෙස ${ms.yw}` : 'ගමේ යකා කවුද?';
   if (location.hash.length > 1) $('#menu').classList.add('hide'); // invite links go straight to the join screen
@@ -264,6 +298,7 @@ function goLand() {
   } catch (e) {}
 }
 $('#fsB').onclick = goLand; $('#rotB').onclick = goLand;
+addEventListener('pointerdown', function firstLand() { removeEventListener('pointerdown', firstLand, true); if (ROT || matchMedia('(display-mode: browser)').matches) goLand(); }, true);
 drawOpts();
 {
   let pf = 1, pt = 0;
@@ -338,7 +373,7 @@ $('#soloB').addEventListener('click', () => {
 $('#quitB').onclick = () => location.reload();
 
 
-function enterGame() { if (innerHeight < 520) $('#tl').open = false; $('#start').classList.add('hide'); $('#hud').classList.remove('hide'); cam.x = me.x; cam.y = me.y; renderHUD(); }
+function enterGame() { if (LH() < 520) $('#tl').open = false; $('#start').classList.add('hide'); $('#hud').classList.remove('hide'); cam.x = me.x; cam.y = me.y; renderHUD(); }
 function spawnAround(i, n) {
   const a = n ? i / n * Math.PI * 2 : Math.random() * Math.PI * 2;
   for (let r = 130; r < 400; r += 30) { const x = R.P.amb.x + Math.cos(a) * r, y = R.P.amb.y + 40 + Math.sin(a) * r * .7; if (!R.blocked(x, y)) { me.x = x; me.y = y; return; } }
@@ -721,8 +756,8 @@ function openTask(t) {
     st.style.touchAction = 'none';
     st.innerHTML = '<div class="cnt" id="wc">0%</div><div id="kl" style="position:absolute;left:50%;top:150px;width:200px;height:70px;margin-left:-100px;border-radius:50%;background:repeating-linear-gradient(90deg,#c9a24a 0 6px,#a8823a 6px 12px);box-shadow:0 10px 0 #7a5a2a"></div><div id="ch" style="position:absolute;inset:0;pointer-events:none"></div><p style="position:absolute;bottom:6px;left:0;right:0;text-align:center;margin:0;font-size:13px;opacity:.7">← ඇඟිල්ල වමට දකුණට ඉක්මනට ඇදගන්න →</p>';
     let lastX = null, dir = 0, travel = 0, n = 0, off = 0; const kl = $('#kl'), wc = $('#wc'), ch = $('#ch');
-    st.onpointerdown = e => { lastX = e.clientX; st.setPointerCapture(e.pointerId); };
-    st.onpointermove = e => { if (lastX == null) return; const dx = e.clientX - lastX; lastX = e.clientX; off = Math.max(-70, Math.min(70, off + dx)); kl.style.transform = `translateX(${off}px) rotate(${off / 10}deg)`; const d = Math.sign(dx); if (!d) return; if (d !== dir) { if (travel > 35) { n++; SFX.tap(); const g = document.createElement('i'); g.style.cssText = `position:absolute;left:${50 + off / 4}%;top:140px;width:4px;height:3px;background:#e8d9a0;transition:all .8s ease-out`; ch.appendChild(g); requestAnimationFrame(() => { g.style.transform = `translate(${(Math.random() - .5) * 200}px,${-80 - Math.random() * 60}px)`; g.style.opacity = '0'; }); setTimeout(() => g.remove(), 900); } dir = d; travel = 0; } travel += Math.abs(dx); wc.textContent = Math.min(100, Math.round(n / 14 * 100)) + '%'; if (n >= 14) { st.onpointermove = null; finishTask(t); } };
+    st.onpointerdown = e => { lastX = LP(e).x; st.setPointerCapture(e.pointerId); };
+    st.onpointermove = e => { if (lastX == null) return; const dx = LP(e).x - lastX; lastX = LP(e).x; off = Math.max(-70, Math.min(70, off + dx)); kl.style.transform = `translateX(${off}px) rotate(${off / 10}deg)`; const d = Math.sign(dx); if (!d) return; if (d !== dir) { if (travel > 35) { n++; SFX.tap(); const g = document.createElement('i'); g.style.cssText = `position:absolute;left:${50 + off / 4}%;top:140px;width:4px;height:3px;background:#e8d9a0;transition:all .8s ease-out`; ch.appendChild(g); requestAnimationFrame(() => { g.style.transform = `translate(${(Math.random() - .5) * 200}px,${-80 - Math.random() * 60}px)`; g.style.opacity = '0'; }); setTimeout(() => g.remove(), 900); } dir = d; travel = 0; } travel += Math.abs(dx); wc.textContent = Math.min(100, Math.round(n / 14 * 100)) + '%'; if (n >= 14) { st.onpointermove = null; finishTask(t); } };
     st.onpointerup = () => { lastX = null; };
   } else if (t.ty === 'pound') {
     st.innerHTML = '<div class="cnt" id="pc">0 / 14</div><div style="position:absolute;left:50%;bottom:20px;width:90px;height:70px;margin-left:-45px;background:#6a4428;border-radius:10px 10px 20px 20px"></div><div id="ps" style="position:absolute;left:50%;bottom:70px;width:16px;height:150px;margin-left:-8px;background:#b08a5a;border-radius:8px;transition:transform .08s"></div>';
@@ -735,7 +770,7 @@ function openTask(t) {
     const cv2 = document.createElement('canvas'); const Wd = st.clientWidth || 500, Hd = 270, dp = Math.min(2, devicePixelRatio || 1);
     cv2.width = Wd * dp; cv2.height = Hd * dp; cv2.style.cssText = 'width:100%;height:270px;display:block'; st.appendChild(cv2);
     const c2 = cv2.getContext('2d'); c2.scale(dp, dp);
-    const pos = e => { const r = cv2.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    const pos = e => { const r = LR(cv2), q = LP(e); return { x: q.x - r.left, y: q.y - r.top }; };
     if (t.ty === 'scrub') {
       const dirt = document.createElement('canvas'); dirt.width = Wd; dirt.height = Hd; const dc = dirt.getContext('2d');
       dc.fillStyle = 'rgba(110,80,40,1)'; for (let i = 0; i < 14; i++) { dc.beginPath(); dc.ellipse(Wd * .18 + Math.random() * Wd * .64, 50 + Math.random() * 170, 20 + Math.random() * 30, 12 + Math.random() * 20, Math.random() * 3, 0, 7); dc.fill(); }
@@ -801,7 +836,7 @@ function doUse() {
 }
 function jumpScare(idx) {
   const sc = $('#scare'); sc.innerHTML = '';
-  const m = demonImg(idx, 'face', Math.min(360, innerWidth * .85)); sc.appendChild(m);
+  const m = demonImg(idx, 'face', Math.min(360, LW() * .85)); sc.appendChild(m);
   sc.insertAdjacentHTML('beforeend', '<p>' + esc(sanniOf(idx)[0]) + 'ගේ ශාපය වැදුණා! තොවිල් මඩුවට දුවන්න!</p>');
   sc.classList.remove('hide'); SFX.scream(); shake(14, .7);
   if (navigator.vibrate) try { navigator.vibrate([80, 40, 160]); } catch (e) {}
@@ -954,22 +989,22 @@ const cv = $('#cv'), ctx = cv.getContext('2d');
 let joy = null;
 function joyDown(e) {
   if (mode === 'title' || joy) return;
-  const jb = $('#joyB'), r = jb.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-  const fixed = r.width > 0 && Math.hypot(e.clientX - cx, e.clientY - cy) < r.width * .75;
-  joy = { id: e.pointerId, bx: fixed ? cx : e.clientX, by: fixed ? cy : e.clientY, dx: 0, dy: 0, fixed };
-  if (fixed) { joy.dx = e.clientX - cx; joy.dy = e.clientY - cy; }
+  const jb = $('#joyB'), r = LR(jb), cx = r.left + r.width / 2, cy = r.top + r.height / 2, q = LP(e);
+  const fixed = r.width > 0 && Math.hypot(q.x - cx, q.y - cy) < r.width * .75;
+  joy = { id: e.pointerId, bx: fixed ? cx : q.x, by: fixed ? cy : q.y, dx: 0, dy: 0, fixed };
+  if (fixed) { joy.dx = q.x - cx; joy.dy = q.y - cy; }
   try { e.target.setPointerCapture(e.pointerId); } catch (er) {}
 }
 cv.addEventListener('pointerdown', joyDown);
 $('#joyB').addEventListener('pointerdown', joyDown);
 for (const ev of ['pointermove', 'pointerup', 'pointercancel']) $('#joyB').addEventListener(ev, e => cv.dispatchEvent(new PointerEvent(e.type, e)));
-cv.addEventListener('pointermove', e => { if (!joy || e.pointerId !== joy.id) return; let dx = e.clientX - joy.bx, dy = e.clientY - joy.by; const m = Math.hypot(dx, dy); if (m > 55) { joy.bx += dx * (1 - 55 / m); joy.by += dy * (1 - 55 / m); dx *= 55 / m; dy *= 55 / m; } joy.dx = dx; joy.dy = dy; });
+cv.addEventListener('pointermove', e => { if (!joy || e.pointerId !== joy.id) return; const q = LP(e); let dx = q.x - joy.bx, dy = q.y - joy.by; const m = Math.hypot(dx, dy); if (m > 55) { joy.bx += dx * (1 - 55 / m); joy.by += dy * (1 - 55 / m); dx *= 55 / m; dy *= 55 / m; } joy.dx = dx; joy.dy = dy; });
 const endJ = e => { if (joy && e.pointerId === joy.id) joy = null; };
 cv.addEventListener('pointerup', endJ); cv.addEventListener('pointercancel', endJ);
 
 let W = 0, H = 0, dpr = 1, S = 1;
 const lc = document.createElement('canvas'), lctx = lc.getContext('2d');
-function resize() { dpr = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; S = Math.max(.7, Math.min(1.35, Math.min(W, H) / 470)); lc.width = Math.ceil(W / 2); lc.height = Math.ceil(H / 2); }
+function resize() { dpr = Math.min(2, window.devicePixelRatio || 1); applyRot(); W = LW(); H = LH(); cv.width = W * dpr; cv.height = H * dpr; S = Math.max(.7, Math.min(1.35, Math.min(W, H) / 470)); lc.width = Math.ceil(W / 2); lc.height = Math.ceil(H / 2); }
 addEventListener('resize', resize); resize();
 
 // ---------------- NPC villagers (title screen & practice) ----------------
