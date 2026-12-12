@@ -232,7 +232,7 @@ $('#howB').onclick = () => openOv('#how'); $('#howX').onclick = () => closeOv('#
   $('#quitB').innerHTML = Icons.svg('back', 20);
   const sheet = id => { for (const x of ['#playS', '#setS']) $(x).classList.toggle('hide', x !== id); };
   for (const x of ['#playS', '#setS']) $(x).onclick = e => { if (e.target === $(x)) $(x).classList.add('hide'); };
-  $('#playB').onclick = () => { ac(); SFX.drum(); sheet('#playS'); };
+  $('#playB').onclick = () => { ac(); SFX.drum(); $('#onlineB').click(); };
   $('#setB').onclick = () => { ac(); SFX.tap(); sheet('#setS'); };
   $('#exitB').onclick = () => { SFX.tap(); try { window.close(); } catch (e) {} setTimeout(() => notify({ t: 'පිටවීමට', s: 'ෆෝන් එකේ home බොත්තම ඔබන්න', ic: 'back' }), 300); };
   $('#onlineB').onclick = () => { goLand(); sheet(null); $('#menu').classList.add('hide'); };
@@ -292,7 +292,7 @@ let roomNS = null, transport = null;
     if (window.claude && window.claude.use) {
       try { roomNS = await Promise.race([window.claude.use('room'), new Promise(r => setTimeout(() => r(null), 8000))]); } catch (e) { roomNS = null; }
     }
-    transport = roomNS ? 'room' : (typeof Peer !== 'undefined' ? 'peer' : null);
+    transport = roomNS ? 'room' : 'mesh';
   }
   if (transport) { jb.disabled = false; jb.textContent = 'ගමට එන්න'; st.textContent = transport === 'local' ? 'Local test mode — එකම browser එකේ tabs කිහිපයක්.' : ''; }
   else { jb.textContent = 'Online play දැන් බැහැ'; st.textContent = 'Internet සම්බන්ධතාව බලන්න. පුහුණු mode එක වැඩ.'; }
@@ -309,9 +309,9 @@ $('#form').addEventListener('submit', async e => {
   try {
     if (transport === 'room') await Net.joinRoom(roomNS, roomCode);
     else if (transport === 'local') await Net.joinLocal(roomCode);
-    else await Net.joinPeer(roomCode);
+    else await Net.joinMesh(roomCode);
   } catch (er) {
-    st.textContent = 'සම්බන්ධ වෙන්න බැරි වුණා (' + ((er && (er.type || er.message)) || 'error') + '). ආයෙ try කරන්න.';
+    st.textContent = 'සම්බන්ධ වෙන්න බැරි වුණා. Internet එක බලලා ආයෙ try කරන්න.'; console.warn(er);
     $('#joinB').disabled = false; return;
   }
   try { if (!/claude/.test(location.host)) history.replaceState(null, '', '#' + roomCode); } catch (e2) {}

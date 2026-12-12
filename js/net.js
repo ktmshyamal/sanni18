@@ -12,7 +12,7 @@
     for (const k in patch) { if (patch[k] === null) delete Net.my[k]; else Net.my[k] = patch[k]; }
     if (impl) impl.send(patch);
     if (Net.kind === 'bots') { if (!Net._q) { Net._q = 1; queueMicrotask(() => { Net._q = 0; fire(); }); } }
-    if (Net.kind === 'local' || Net.kind === 'room') { if (Net.myId) Net.states.set(Net.myId, Net.my); electByT(); if (!Net._q) { Net._q = 1; queueMicrotask(() => { Net._q = 0; fire(); }); } }
+    if (Net.kind === 'local' || Net.kind === 'room' || Net.kind === 'mesh') { if (Net.myId) Net.states.set(Net.myId, Net.my); electByT(); if (!Net._q) { Net._q = 1; queueMicrotask(() => { Net._q = 0; fire(); }); } }
   };
   const electByT = () => {
     let best = null;
@@ -57,7 +57,30 @@
     return true;
   };
 
-  // ---------- PeerJS (public app) ----------
+  // ---------- Trystero mesh (public app, no server of our own) ----------
+  Net.joinMesh = async code => {
+    const T = await import('https://cdn.jsdelivr.net/npm/trystero@0.21.8/+esm');
+    const room = T.joinRoom({ appId: 'sanni18-lk-v1' }, 'r-' + code);
+    Net.kind = 'mesh'; Net.myId = T.selfId;
+    Net.states = new Map([[Net.myId, Net.my]]);
+    const [send, get] = room.makeAction('st');
+    const seen = new Map();
+    let pend = true, last = 0;
+    impl = { send: () => { pend = true; } };
+    get((s, pid) => { if (s && typeof s === 'object') { Net.states.set(pid, s); seen.set(pid, Date.now()); electByT(); fire(); } });
+    room.onPeerJoin(pid => { seen.set(pid, Date.now()); try { send(Net.my, pid).catch(() => {}); } catch (e) {} });
+    room.onPeerLeave(pid => { seen.delete(pid); Net.states.delete(pid); electByT(); fire(); });
+    setInterval(() => {
+      const now = Date.now();
+      if (pend || now - last > 1500) { pend = false; last = now; try { send(Net.my).catch(() => {}); } catch (e) {} }
+      for (const [id, t] of seen) if (now - t > 9000) { seen.delete(id); Net.states.delete(id); electByT(); fire(); }
+    }, 70);
+    addEventListener('pagehide', () => { try { room.leave(); } catch (e) {} });
+    electByT(); fire();
+    return true;
+  };
+
+  // ---------- PeerJS (old public transport, kept as reference) ----------
   Net.joinPeer = code => new Promise((resolve, reject) => {
     if (typeof Peer === 'undefined') { reject(new Error('peerjs-missing')); return; }
     const hid = 'sanni-lk-v1-' + code;
