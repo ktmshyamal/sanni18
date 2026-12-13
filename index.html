@@ -135,10 +135,10 @@ input,select{font:inherit;font-size:16px;color:var(--ink);background:rgba(0,0,0,
     <button type="button" class="avb" id="avB" aria-label="Choose character"><span>චරිතය</span></button>
     <div style="display:grid;gap:6px">
      <label>නම<input id="nm" maxlength="12" placeholder="උදා: කසුන්"></label>
-     <label>Room code — එකම code එක හැමෝටම<input id="rc" maxlength="16" value="design"></label>
+     <label>කාමර කේතය (යාළුවා දුන්නු එක)<input id="rc" maxlength="8" placeholder="උදා: K7Q2M" autocapitalize="characters" style="text-transform:uppercase;letter-spacing:2px"></label>
     </div>
    </div>
-   <button id="joinB" class="redbtn" type="submit" disabled>සම්බන්ධ වෙමින්…</button>
+   <div class="jbtns"><button id="joinB" class="redbtn" type="submit" disabled>කාමරයට යන්න</button><button id="newB" class="goldbtn" type="button" disabled>අලුත් කාමරයක්</button></div>
    <p id="stMsg"></p>
    <p class="keys en">Drag anywhere to walk · WASD / arrows · E use · Q curse · F power · R report</p>
   </form>
@@ -451,12 +451,12 @@ input,select{font:inherit;font-size:16px;color:var(--ink);background:rgba(0,0,0,
 <div id="scare" class="hide"></div>
 <div id="flash"></div>
 
-<link rel="stylesheet" href="css/ui.css?v=15">
-<script src="js/rules.js?v=15"></script>
-<script src="js/net.js?v=15"></script>
-<script src="js/art.js?v=15"></script>
-<script src="js/icons.js?v=15"></script>
-<script src="js/game.js?v=15"></script>
+<link rel="stylesheet" href="css/ui.css?v=16">
+<script src="js/rules.js?v=16"></script>
+<script src="js/net.js?v=16"></script>
+<script src="js/art.js?v=16"></script>
+<script src="js/icons.js?v=16"></script>
+<script src="js/game.js?v=16"></script>
 <script>if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude/.test(location.host)){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}</script>
 </body>
 </html>

@@ -117,7 +117,7 @@
     impl = { send: () => { pend = true; } };
     setInterval(() => {
       const now = Date.now();
-      if ((pend && now - last >= 90) || now - last > 1500) {
+      if (Net.my.n && ((pend && now - last >= 90) || now - last > 1500)) {
         pend = false; last = now;
         const str = JSON.stringify({ id: me, q: ++q, s: Net.my });
         for (const f of senders) f(str);

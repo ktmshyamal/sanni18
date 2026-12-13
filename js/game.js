@@ -314,7 +314,7 @@ drawOpts();
 }
 $('#nm').value = store.get('name', '');
 const hashRoom = decodeURIComponent((location.hash || '').slice(1)).toLowerCase().replace(/[^a-z0-9-]/g, '');
-$('#rc').value = hashRoom || store.get('room', 'design');
+$('#rc').value = hashRoom ? hashRoom.toUpperCase() : '';
 
 let roomNS = null, transport = null;
 (async () => {
@@ -329,17 +329,31 @@ let roomNS = null, transport = null;
     }
     transport = roomNS ? 'room' : 'mesh';
   }
-  if (transport) { jb.disabled = false; jb.textContent = 'ගමට එන්න'; st.textContent = transport === 'local' ? 'Local test mode — එකම browser එකේ tabs කිහිපයක්.' : ''; }
+  if (transport) { jb.disabled = false; $('#newB').disabled = false; jb.textContent = 'කාමරයට යන්න'; st.textContent = transport === 'local' ? 'Local test mode — එකම browser එකේ tabs කිහිපයක්.' : ''; }
   else { jb.textContent = 'Online play දැන් බැහැ'; st.textContent = 'Internet සම්බන්ධතාව බලන්න. පුහුණු mode එක වැඩ.'; }
 })();
 
-$('#form').addEventListener('submit', async e => {
-  e.preventDefault(); ac(); goLand();
+const CODE_CH = 'abcdefghjkmnpqrstuvwxyz23456789';
+const newCode = () => Array.from({ length: 5 }, () => CODE_CH[Math.floor(Math.random() * CODE_CH.length)]).join('');
+let roomHost = null;
+function closeRoom(msg) {
+  try { sessionStorage.setItem('sanniMsg', msg); } catch (e) {}
+  toast(msg, '#ff9d8a'); setTimeout(() => { location.hash = ''; location.reload(); }, 2200);
+}
+try { const m = sessionStorage.getItem('sanniMsg'); if (m) { sessionStorage.removeItem('sanniMsg'); setTimeout(() => { $('#stMsg').textContent = m; }, 400); } } catch (e) {}
+$('#newB').onclick = () => go(true);
+$('#form').addEventListener('submit', e => { e.preventDefault(); go(false); });
+async function go(create) {
+  ac(); goLand();
   const n = $('#nm').value.trim().slice(0, 12), st = $('#stMsg');
   if (!n) { st.textContent = 'නමක් දාන්න.'; $('#nm').focus(); return; }
-  roomCode = ($('#rc').value.trim().toLowerCase().replace(/[^a-z0-9-]/g, '') || 'design').slice(0, 16);
-  store.set('name', n); store.set('room', roomCode);
-  $('#joinB').disabled = true; st.textContent = 'සම්බන්ධ වෙමින්…';
+  if (create) roomCode = newCode();
+  else {
+    roomCode = $('#rc').value.trim().toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8);
+    if (!roomCode) { st.textContent = 'යාළුවා දුන්නු කාමර කේතය දාන්න, නැත්නම් "අලුත් කාමරයක්" ඔබන්න.'; $('#rc').focus(); return; }
+  }
+  store.set('name', n);
+  $('#joinB').disabled = true; $('#newB').disabled = true; st.textContent = create ? 'කාමරය හදමින්…' : 'කාමරය හොයමින්…';
   me.n = n;
   try {
     if (transport === 'room') await Net.joinRoom(roomNS, roomCode);
@@ -347,18 +361,34 @@ $('#form').addEventListener('submit', async e => {
     else await Net.joinMesh(roomCode);
   } catch (er) {
     st.textContent = 'සම්බන්ධ වෙන්න බැරි වුණා. Internet එක බලලා ආයෙ try කරන්න.'; console.warn(er);
-    $('#joinB').disabled = false; return;
+    $('#joinB').disabled = false; $('#newB').disabled = false; return;
   }
-  try { if (!/claude/.test(location.host)) history.replaceState(null, '', '#' + roomCode); } catch (e2) {}
+  // find the live room (its host publishes the game state)
+  const findHost = () => { for (const [id, s] of Net.states) if (id !== Net.myId && s && s.g && s.n) return [id, s]; return null; };
+  let found = null;
+  const until = Date.now() + (create ? 1500 : 8000);
+  while (Date.now() < until && !(found = findHost())) await new Promise(r => setTimeout(r, 250));
+  if (create && found) { closeRoom('කේතය වෙන කාමරයකට ගැටුණා. ආයෙ "අලුත් කාමරයක්" ඔබන්න.'); return; }
+  if (!create) {
+    if (!found) { closeRoom('"' + roomCode.toUpperCase() + '" කියලා කාමරයක් නැහැ, නැත්නම් ඒක වැසිලා. Host ගෙන් අලුත් කේතයක් ඉල්ලන්න.'); return; }
+    if (!found[1].g || found[1].g.ph !== 'lobby') { closeRoom('ඒ කාමරයේ ක්‍රීඩාව දැනටමත් පටන් අරන්. අලුතින් එකතු වෙන්න බැහැ.'); return; }
+  }
+  roomHost = create ? null : found[0];
+  try { if (!/claude/.test(location.host)) history.replaceState(null, '', '#' + roomCode.toUpperCase()); } catch (e2) {}
   mode = 'net'; spawnAround(); enterGame();
   Net.onChange = onNet;
-  Net.onLost = why => { toast(why === 'host' ? 'Host ගියා — ආයෙ join වෙන්න' : 'සම්බන්ධතාව නැති වුණා', '#ff9d8a'); setTimeout(() => location.reload(), 2500); };
-  if (Net.kind !== 'peer') await new Promise(r => setTimeout(r, 1500));
+  Net.onLost = () => closeRoom('Host ගියා — කාමරය වැසුණා. අලුත් කාමරයක් හදන්න.');
   let maxT = 0; for (const [, s] of Net.states) if (s && typeof s.t === 'number') maxT = Math.max(maxT, s.t);
   me.t = Math.max(Date.now(), maxT + 1);
   Net.set({ n: me.n, lk: me.lk, t: me.t, x: Math.round(me.x), y: Math.round(me.y), f: me.f });
+  if (create) roomHost = Net.myId;
+  // the room lives only while its host is here; once the host leaves nobody can use the code again
+  setInterval(() => {
+    if (roomHost && roomHost !== Net.myId && !Net.states.has(roomHost)) { roomHost = null; closeRoom('Host ගියා — කාමරය වැසුණා. අලුත් කාමරයක් හදන්න.'); }
+    // late arrivals during a round are turned away by the host's state
+  }, 1000);
   joined = true; onNet();
-});
+}
 
 $('#soloB').addEventListener('click', () => {
   ac(); goLand(); me.n = $('#nm').value.trim().slice(0, 12) || 'මම'; store.set('name', me.n);

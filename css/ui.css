@@ -262,3 +262,9 @@
 #hud .acts{padding-bottom:12px}
 #hud .joyb{display:none!important}
 #joyB[hidden]{display:none!important}
+
+.jbtns{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:center}
+.jbtns .redbtn{width:100%;padding:0 10px;font-size:17px}
+.goldbtn{min-height:52px;border-radius:12px;border:3px solid #6a3f12;background:linear-gradient(#f6d77a,#d39a2e 60%,#a8701c);color:#3a1c06;font:800 17px "Noto Sans Sinhala",sans-serif;box-shadow:0 4px 0 #5a320c,0 8px 18px rgba(0,0,0,.35);cursor:pointer}
+.goldbtn:disabled{opacity:.5}
+.goldbtn:active{transform:translateY(2px);box-shadow:0 2px 0 #5a320c}
