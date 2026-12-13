@@ -1376,7 +1376,7 @@ function draw(ts) {
       ctx.fillStyle = p.me ? '#ffd677' : p.cursed ? '#d6b0ff' : '#fff';
       const ce = p.cursed && p.id ? cursedE(p.id) : null;
       const label = p.n + (ce ? ' · ලෙඩ ' + ce[1] + 's' : '');
-      ctx.strokeText(label, p.x, p.y - 58); ctx.fillText(label, p.x, p.y - 58);
+      ctx.strokeText(label, p.x, p.y - 84); ctx.fillText(label, p.x, p.y - 84);
     }
   }, underAmb);
   A.drawFireflies(ctx, t);
