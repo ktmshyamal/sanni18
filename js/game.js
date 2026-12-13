@@ -264,8 +264,8 @@ $('#howB').onclick = () => openOv('#how'); $('#howX').onclick = () => closeOv('#
   const flip = () => { soundOn = !soundOn; store.set('snd', soundOn); sndIcon(); if (soundOn) { ac(); SFX.bell(); } };
   sndIcon(); $('#sndM').onclick = flip; $('#sndT').onclick = flip; $('#sndB').onclick = flip;
   $('#quitB').innerHTML = Icons.svg('back', 20);
-  const sheet = id => { for (const x of ['#playS', '#setS']) $(x).classList.toggle('hide', x !== id); };
-  for (const x of ['#playS', '#setS']) $(x).onclick = e => { if (e.target === $(x)) $(x).classList.add('hide'); };
+  const sheet = id => { for (const x of ['#playS', '#setS', '#testS']) $(x).classList.toggle('hide', x !== id); };
+  for (const x of ['#playS', '#setS', '#testS']) $(x).onclick = e => { if (e.target === $(x)) $(x).classList.add('hide'); };
   $('#playB').onclick = () => { ac(); SFX.drum(); $('#onlineB').click(); };
   $('#setB').onclick = () => { ac(); SFX.tap(); sheet('#setS'); };
   $('#exitB').onclick = () => { SFX.tap(); try { window.close(); } catch (e) {} setTimeout(() => notify({ t: 'පිටවීමට', s: 'ෆෝන් එකේ home බොත්තම ඔබන්න', ic: 'back' }), 300); };
@@ -273,6 +273,8 @@ $('#howB').onclick = () => openOv('#how'); $('#howX').onclick = () => closeOv('#
   for (const id of ['#yakaB', '#soloB']) $(id).addEventListener('click', () => { sheet(null); $('#menu').classList.add('hide'); });
   $('#chB').addEventListener('click', () => sheet(null)); $('#bookT').addEventListener('click', () => sheet(null)); $('#howB').addEventListener('click', () => sheet(null));
   $('#fsT').onclick = () => { goLand(); sheet(null); };
+  $('#testB').onclick = () => { SFX.tap(); sheet('#testS'); };
+  ico('#oiTs', 'use');
   $('#chB').onclick = () => $('#chars').classList.remove('hide');
   $('#backB').onclick = () => { $('#menu').classList.remove('hide'); };
   const layoutMenu = () => { const m = $('#mma'), W = LW(), H = LH(), r = 941 / 1672; let w = Math.max(W, H / r), h = w * r; m.style.width = w + 'px'; m.style.height = h + 'px'; m.style.top = Math.max(H - h, Math.min(0, H - h * .93)) + 'px'; };
@@ -400,12 +402,13 @@ $('#soloB').addEventListener('click', () => {
   mode = 'solo'; Net.myId = 'me';
   G = { ph: 'play', gid: 'solo', pl: [['me', me.n, me.lk]], dead: [], bodies: [], cur: [], tp: 0, mid: 0, cfg: R.DEF_CFG };
   myY = null; Y = [];
-  const pool = R.TASKS.filter(t => t.id !== 'kema').sort(() => Math.random() - .5).slice(0, 4);
-  myTasks = [...pool, R.TASKS.find(t => t.id === 'kema')]; done = new Set();
+  myTasks = R.TASKS.slice(); done = new Set();
   spawnAround(); enterGame(); renderHUD();
   showReveal(true);
 });
 $('#quitB').onclick = () => location.reload();
+// Test run: tap an activity in the list to try it straight away
+$('#tlist').addEventListener('click', e => { if (mode !== 'solo') return; const li = e.target.closest('li[data-t]'); if (!li) return; const t = R.TASKS.find(x => x.id === li.dataset.t); if (t) openTask(t); });
 
 
 function enterGame() { if (LH() < 520) $('#tl').open = false; $('#start').classList.add('hide'); $('#hud').classList.remove('hide'); cam.x = me.x; cam.y = me.y; renderHUD(); }
@@ -633,7 +636,7 @@ function renderHUD() {
   const tl = $('#tl');
   if (pl && myTasks.length) {
     tl.classList.remove('hide');
-    $('#tlist').innerHTML = (amYaka() ? '<li class="note">බොරු වැඩ — කරනවා වගේ රඟපාන්න!</li>' : '') + myTasks.map(t => `<li class="${done.has(t.id) ? 'd' : ''}">${esc(t.n)} <span style="opacity:.6">· ${esc(t.place)}</span></li>`).join('');
+    $('#tlist').innerHTML = (amYaka() ? '<li class="note">බොරු වැඩ — කරනවා වගේ රඟපාන්න!</li>' : '') + myTasks.map(t => `<li data-t="${t.id}" class="${done.has(t.id) ? 'd' : ''}"><div class="tli">${mode === 'solo' ? '<b style="color:#ffd677;float:right">▶</b>' : ''}${esc(t.n)} <span>· ${esc(t.place)}</span></div></li>`).join('');
   } else tl.classList.add('hide');
   $('#bCur').classList.toggle('hide', !(amYaka() && G.ph === 'play'));
   $('#bPow').classList.toggle('hide', !(amYaka() && G.ph === 'play' && !amDead()));
