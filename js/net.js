@@ -59,23 +59,71 @@
 
   // ---------- Trystero mesh (public app, no server of our own) ----------
   Net.joinMesh = async code => {
-    const T = await import('https://cdn.jsdelivr.net/npm/trystero@0.21.8/+esm');
-    const room = T.joinRoom({ appId: 'sanni18-lk-v1' }, 'r-' + code);
-    Net.kind = 'mesh'; Net.myId = T.selfId;
-    Net.states = new Map([[Net.myId, Net.my]]);
-    const [send, get] = room.makeAction('st');
-    const seen = new Map();
-    let pend = true, last = 0;
+    // Every message goes over public MQTT brokers (plain WebSocket, works on mobile data and office Wi-Fi)
+    // and also over direct WebRTC when that connects. Duplicates are dropped by sequence number.
+    Net.kind = 'mesh';
+    const me = Net.myId = 'p' + Math.random().toString(36).slice(2, 10);
+    Net.states = new Map([[me, Net.my]]);
+    const topic = 'sanni18lk/v2/' + String(code).toLowerCase();
+    const seen = new Map(), seq = new Map(), senders = [];
+    let q = 0, pend = true, last = 0;
+    const drop = id => { seen.delete(id); seq.delete(id); if (Net.states.delete(id)) { electByT(); fire(); } };
+    const onMsg = raw => {
+      let m; try { m = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch (e) { return; }
+      if (!m || !m.id || m.id === me) return;
+      if (m.bye) { drop(m.id); return; }
+      if ((seq.get(m.id) ?? -1) >= m.q) return;
+      const isNew = !Net.states.has(m.id);
+      seq.set(m.id, m.q); seen.set(m.id, Date.now()); Net.states.set(m.id, m.s);
+      if (isNew) pend = true;
+      electByT(); fire();
+    };
+    const loadMqtt = () => new Promise((res, rej) => {
+      if (window.mqtt) { res(window.mqtt); return; }
+      const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/mqtt@5/dist/mqtt.min.js';
+      sc.onload = () => window.mqtt ? res(window.mqtt) : rej(new Error('mqtt')); sc.onerror = () => rej(new Error('mqtt-load'));
+      document.head.appendChild(sc); setTimeout(() => rej(new Error('mqtt-timeout')), 9000);
+    });
+    let connected = 0;
+    try {
+      const M = await loadMqtt();
+      await new Promise(done => {
+        let waiting = 0; const fin = () => { if (--waiting <= 0) done(); };
+        for (const url of ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt']) {
+          try {
+            waiting++;
+            const cl = M.connect(url, { clean: true, connectTimeout: 8000, reconnectPeriod: 2500, keepalive: 30, will: { topic, payload: JSON.stringify({ id: me, bye: 1 }), qos: 0, retain: false } });
+            let once = false; const ok1 = () => { if (!once) { once = true; fin(); } };
+            cl.on('connect', () => { cl.subscribe(topic); connected++; pend = true; ok1(); });
+            cl.on('error', ok1); setTimeout(ok1, 8000);
+            cl.on('message', (tp, buf) => onMsg(buf.toString()));
+            senders.push(str => { if (cl.connected) cl.publish(topic, str); });
+            addEventListener('pagehide', () => { try { cl.publish(topic, JSON.stringify({ id: me, bye: 1 })); cl.end(true); } catch (e) {} });
+          } catch (e) { fin(); }
+        }
+        if (!waiting) done();
+      });
+    } catch (e) { console.warn('mqtt', e); }
+    // direct WebRTC as a bonus path (does not block joining)
+    import('https://cdn.jsdelivr.net/npm/trystero@0.21.8/+esm').then(T => {
+      const room = T.joinRoom({ appId: 'sanni18-lk-v2' }, 'r-' + String(code).toLowerCase());
+      const [send, get] = room.makeAction('st');
+      get(d => onMsg(d));
+      room.onPeerJoin(() => { pend = true; });
+      senders.push(str => { try { send(str).catch(() => {}); } catch (e) {} });
+      addEventListener('pagehide', () => { try { room.leave(); } catch (e) {} });
+    }).catch(e => console.warn('trystero', e));
+    if (!connected) throw new Error('network');
     impl = { send: () => { pend = true; } };
-    get((s, pid) => { if (s && typeof s === 'object') { Net.states.set(pid, s); seen.set(pid, Date.now()); electByT(); fire(); } });
-    room.onPeerJoin(pid => { seen.set(pid, Date.now()); try { send(Net.my, pid).catch(() => {}); } catch (e) {} });
-    room.onPeerLeave(pid => { seen.delete(pid); Net.states.delete(pid); electByT(); fire(); });
     setInterval(() => {
       const now = Date.now();
-      if (pend || now - last > 1500) { pend = false; last = now; try { send(Net.my).catch(() => {}); } catch (e) {} }
-      for (const [id, t] of seen) if (now - t > 9000) { seen.delete(id); Net.states.delete(id); electByT(); fire(); }
-    }, 70);
-    addEventListener('pagehide', () => { try { room.leave(); } catch (e) {} });
+      if ((pend && now - last >= 90) || now - last > 1500) {
+        pend = false; last = now;
+        const str = JSON.stringify({ id: me, q: ++q, s: Net.my });
+        for (const f of senders) f(str);
+      }
+      for (const [id, t] of seen) if (now - t > 9000) drop(id);
+    }, 45);
     electByT(); fire();
     return true;
   };
