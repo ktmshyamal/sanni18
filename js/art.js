@@ -14,6 +14,21 @@
   const seeded = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
   const mk = (w, h) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; return cv; };
 
+  /* ---------------- painted sprites (img/art) ---------------- */
+  const IMG = {};
+  const ART_NAMES = ['ground', 'av0', 'av1', 'av2', 'av3', 'av4', 'av5', 'av6', 'av7', 'banana', 'arch', 'tree0', 'tree1', 'bodhi', 'shop', 'hut', 'shrine', 'palm0', 'palm1', 'hay', 'well', 'bell', 'cart', 'lampstand', 'lantern', 'pots', 'hearth', 'torch', 'cow0', 'cow1', 'hen', 'dog', 'house', 'stupa', 'ambalama'];
+  for (const n of ART_NAMES) { const im = new Image(); im.decoding = 'async'; im.onload = () => { IMG[n] = im; }; im.src = 'img/art/' + n + (n === 'ground' ? '.jpg' : '.webp'); }
+  const has = n => !!IMG[n];
+  // draw sprite n with its bottom-centre at (x,y); give either width w or height h in world units
+  function spr(c, n, x, y, w, h, flip) {
+    const im = IMG[n]; if (!im) return false;
+    if (w && !h) h = w * im.height / im.width; else if (h && !w) w = h * im.width / im.height;
+    if (flip) { c.save(); c.translate(x, y); c.scale(-1, 1); c.drawImage(im, -w / 2, -h, w, h); c.restore(); }
+    else c.drawImage(im, x - w / 2, y - h, w, h);
+    return true;
+  }
+  function softShadow(c, x, y, rx, ry, a) { c.fillStyle = `rgba(10,8,4,${a || .3})`; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, 7); c.fill(); }
+
   /* ---------------- villagers ----------------
      lk = [style, cloth, skin, hair, avatar]. avatar 0..7 picks the character from the select screen. */
   const ARCH = [
@@ -39,8 +54,34 @@
     return [x1, y1];
   }
 
+  function avIndex(lk) { if (lk.length > 4 && lk[4] != null) return (lk[4] | 0) % 8; const st = lk[0] | 0; return st === 1 ? 1 : st === 2 ? 5 : 0; }
+  function villagerSprite(c, x, y, lk, o) {
+    const k = avIndex(lk), n = 'av' + k; if (!IMG[n]) return false;
+    const t = o.t || 0, mv = o.mv, dn = !!o.dance, ph = mv ? t * 10 : 0;
+    const step = mv ? Math.abs(Math.sin(ph)) : 0;
+    const bob = dn ? Math.abs(Math.sin(t * 8)) * 9 : mv ? step * 4 : 0;
+    const breathe = mv || dn ? 0 : Math.sin(t * 2.2 + (o.seed || 0)) * .012;
+    const tilt = dn ? Math.sin(t * 8) * .16 : mv ? Math.sin(ph) * .07 : 0;
+    const sq = mv ? 1 - step * .04 : 1;
+    const jx = o.cursed ? Math.sin(t * 40) * 1.4 : 0;
+    const H = k === 7 ? 76 : 80;
+    c.save(); c.globalAlpha = o.alpha == null ? 1 : o.alpha;
+    softShadow(c, x, y + 1, 18 - bob * .4, 6, .32);
+    const col = CLOTH[(lk[1] | 0) % CLOTH.length];
+    c.strokeStyle = col; c.globalAlpha *= .85; c.lineWidth = 2.5; c.beginPath(); c.ellipse(x, y + 1, 20, 7, 0, 0, 7); c.stroke(); c.globalAlpha = o.alpha == null ? 1 : o.alpha;
+    c.translate(x + jx, y - bob); c.rotate(tilt + (o.frozen ? .3 : 0)); c.scale((o.f < 0 ? -1 : 1) * (1 - breathe * .5), sq + breathe);
+    if (o.frozen && 'filter' in c) c.filter = 'saturate(.35) brightness(1.15)';
+    const im = IMG[n], w = H * im.width / im.height; c.drawImage(im, -w / 2, -H, w, H);
+    c.filter = 'none';
+    c.restore();
+    if (mv && step > .95 && Math.random() < .5) { c.fillStyle = 'rgba(200,170,120,.35)'; c.beginPath(); c.arc(x - (o.f < 0 ? -8 : 8), y, 3 + Math.random() * 3, 0, 7); c.fill(); }
+    if (o.frozen) { c.save(); c.globalAlpha = .55; c.strokeStyle = '#bfe6ff'; c.lineWidth = 2; for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + t * .3; c.beginPath(); c.moveTo(x, y - 40); c.lineTo(x + Math.cos(a) * 24, y - 40 + Math.sin(a) * 30); c.stroke(); } c.restore(); }
+    if (o.cursed) { c.save(); c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 5; i++) { const a = t * 2 + i * 1.26, r = 18 + Math.sin(t * 3 + i) * 3; c.fillStyle = `rgba(150,80,220,${.28 + .15 * Math.sin(t * 5 + i)})`; c.beginPath(); c.arc(x + Math.cos(a) * r, y - 38 + Math.sin(a) * r * .6, 3.4, 0, 7); c.fill(); } c.restore(); }
+    return true;
+  }
   function villager(c, x, y, lk, o) {
     lk = lk || [0, 0, 1, 0];
+    if (villagerSprite(c, x, y, lk, o)) return;
     const A = archOf(lk);
     const cl = CLOTH[(lk[1] | 0) % CLOTH.length], sk = SKIN[(lk[2] | 0) % SKIN.length];
     const t = o.t || 0, mv = o.mv, dn = !!o.dance, ph = mv ? t * 10 : 0;
@@ -605,10 +646,15 @@
     });
   }
 
-  function palm(c, x, y, t, i) { drawSprite(c, palmSprite(i), x, y, t, .035); }
-  function tree(c, x, y, t, kind) { drawSprite(c, treeSprite(kind, (x * 7 + y) | 0), x, y, t, .018); }
+  function swaySpr(c, n, x, y, h, t, sw, flip) {
+    const im = IMG[n]; if (!im) return false;
+    c.save(); c.translate(x, y); c.transform(1, 0, Math.sin(t * .9 + x * .01) * sw, 1, 0, 0); spr(c, n, 0, 0, h ? null : 290, h, flip); c.restore(); return true;
+  }
+  function palm(c, x, y, t, i) { if (IMG.palm0) { softShadow(c, x + 26, y + 2, 44, 11, .22); swaySpr(c, i % 2 ? 'palm1' : 'palm0', x, y + 4, 230, t, .03, i % 3 === 0); return; } drawSprite(c, palmSprite(i), x, y, t, .035); }
+  function tree(c, x, y, t, kind) { if (IMG.tree0) { softShadow(c, x + 14, y + 3, 62, 17, .28); swaySpr(c, kind % 2 ? 'tree1' : 'tree0', x, y + 6, 215, t, .014, kind === 2); return; } drawSprite(c, treeSprite(kind, (x * 7 + y) | 0), x, y, t, .018); }
   function bodhi(c, t) {
     const { x, y } = P.bodhi;
+    if (IMG.bodhi) { softShadow(c, x + 10, y + 64, 120, 28, .25); swaySpr(c, 'bodhi', x, y + 78, null, t, .006); return; }
     drawSprite(c, bodhiSprite(), x, y + 14, t, .01);
     const F = ['#2a5bd7', '#f4d03f', '#d63031', '#f5f5f5', '#f39c12'];
     c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x + 40, y - 40); c.quadraticCurveTo(x + 120, y - 10, x + 200, y - 40); c.stroke();
@@ -623,6 +669,15 @@
   }
   function maduwaDeco(c, t) {
     const { x, y } = P.madu;
+    if (IMG.arch) {
+      spr(c, 'arch', x, y - 112, 165);
+      for (const [dx, dy] of [[-100, -100], [100, -100], [-100, 100], [100, 100]]) {
+        const tx = x + dx, ty = y + dy, f = 1 + Math.sin(t * 15 + dx) * .15 + Math.sin(t * 23 + dy) * .1;
+        softShadow(c, tx, ty + 2, 10, 4, .3); spr(c, 'torch', tx, ty + 3, null, 78);
+        c.save(); c.globalCompositeOperation = 'lighter'; const gg = c.createRadialGradient(tx, ty - 66, 2, tx, ty - 66, 34 * f); gg.addColorStop(0, 'rgba(255,170,60,.55)'); gg.addColorStop(1, 'rgba(255,120,20,0)'); c.fillStyle = gg; c.beginPath(); c.arc(tx, ty - 66, 34 * f, 0, 7); c.fill(); c.restore();
+      }
+      return;
+    }
     // banana-trunk posts and gokkola arch
     for (const dx of [-60, 60]) { rr(c, x + dx - 5, y - 192, 10, 74, 4); fo(c, '#9aa860', 1.8); }
     c.lineWidth = 15; c.strokeStyle = OL; c.beginPath(); c.arc(x, y - 190, 60, Math.PI, 0); c.stroke();
@@ -645,28 +700,37 @@
   }
   function ambalama(c, t, under) {
     c.save(); c.globalAlpha = under ? .42 : 1;
+    if (IMG.ambalama) { spr(c, 'ambalama', 1000, 830, 330); c.restore(); return; }
     const s = ambalamaRoof(); c.drawImage(s.cv, 1000 - s.ox, 600 - s.oy);
     c.restore();
   }
-  function posts(c) { for (const [x, y] of [[905, 650], [1095, 650], [905, 795], [1095, 795]]) { rr(c, x - 7, y - 74, 14, 76, 3); fo(c, '#6a4428', 1.8); c.fillStyle = 'rgba(255,220,170,.18)'; c.fillRect(x - 5, y - 72, 3, 72); } }
+  function posts(c) { if (IMG.ambalama) return; postsCode(c); }
+  function postsCode(c) { for (const [x, y] of [[905, 650], [1095, 650], [905, 795], [1095, 795]]) { rr(c, x - 7, y - 74, 14, 76, 3); fo(c, '#6a4428', 1.8); c.fillStyle = 'rgba(255,220,170,.18)'; c.fillRect(x - 5, y - 72, 3, 72); } }
   function bell(c, t, ring) {
     const { x, y } = P.bell; const sw = ring ? Math.sin(t * 18) * .4 : Math.sin(t) * .03;
+    if (IMG.bell) { softShadow(c, x, y + 2, 30, 8, .3); c.save(); c.translate(x, y + 4); if (ring) c.rotate(sw * .15); spr(c, 'bell', 0, 0, null, 92); c.restore(); return; }
     rr(c, x - 26, y - 66, 6, 70, 2); fo(c, '#5a3a22', 1.6); rr(c, x + 20, y - 66, 6, 70, 2); fo(c, '#5a3a22', 1.6);
     c.beginPath(); c.moveTo(x - 36, y - 64); c.lineTo(x, y - 84); c.lineTo(x + 36, y - 64); c.closePath(); fo(c, '#a94a2a', 2);
     c.save(); c.translate(x, y - 62); c.rotate(sw);
     c.beginPath(); c.moveTo(-14, 34); c.quadraticCurveTo(-14, 4, 0, 4); c.quadraticCurveTo(14, 4, 14, 34); c.closePath(); const bg = c.createLinearGradient(-14, 0, 14, 0); bg.addColorStop(0, '#a8781e'); bg.addColorStop(.4, '#f2cf6a'); bg.addColorStop(1, '#a8781e'); fo(c, bg, 2);
     rr(c, -16, 30, 32, 6, 2); fo(c, '#e8bd52', 1.4); c.restore();
   }
-  function kade(c) { const s = shopSprite(); c.drawImage(s.cv, 170 - s.ox, 610 - s.oy); }
-  function shrine(c) { const s = shrineSprite(); c.drawImage(s.cv, 1660 - s.ox, 140 - s.oy); }
-  function house(c, i) { const hh = HOUSES[i], s = houseSprite(hh, i); c.drawImage(s.cv, hh.x - s.ox, hh.y - s.oy); }
+  function kade(c) { if (IMG.shop) { softShadow(c, 265, 752, 120, 18, .3); spr(c, 'shop', 262, 768, 232); return; } const s = shopSprite(); c.drawImage(s.cv, 170 - s.ox, 610 - s.oy); }
+  function shrine(c) { if (IMG.shrine) { softShadow(c, 1760, 290, 115, 18, .3); spr(c, 'shrine', 1755, 305, 230); return; } const s = shrineSprite(); c.drawImage(s.cv, 1660 - s.ox, 140 - s.oy); }
+  function house(c, i) {
+    const hh = HOUSES[i], n = i === 0 ? 'house' : 'hut';
+    if (IMG[n]) { softShadow(c, hh.x + hh.w / 2 + 10, hh.y + hh.h, hh.w * .62, 18, .3); spr(c, n, hh.x + hh.w / 2, hh.y + hh.h + 16, hh.w * 1.22); return; }
+    const s = houseSprite(hh, i); c.drawImage(s.cv, hh.x - s.ox, hh.y - s.oy);
+  }
   function lampStand(c, x, y, t, lit) {
+    if (IMG.lampstand) { softShadow(c, x, y + 1, 14, 5, .3); spr(c, 'lampstand', x, y + 3, null, 92); if (lit) { c.save(); c.globalCompositeOperation = 'lighter'; const g = c.createRadialGradient(x, y - 74, 1, x, y - 74, 30); g.addColorStop(0, `rgba(255,200,100,${.45 + Math.sin(t * 13) * .1})`); g.addColorStop(1, 'rgba(255,150,50,0)'); c.fillStyle = g; c.beginPath(); c.arc(x, y - 74, 30, 0, 7); c.fill(); c.restore(); } return; }
     c.beginPath(); c.ellipse(x, y, 12, 4, 0, 0, 7); fo(c, '#8a6a2a', 1.4);
     rr(c, x - 3, y - 32, 6, 32, 2); const lg = c.createLinearGradient(x - 3, 0, x + 3, 0); lg.addColorStop(0, '#9a7428'); lg.addColorStop(.5, '#f0cc6a'); lg.addColorStop(1, '#9a7428'); fo(c, lg, 1.4);
     c.beginPath(); c.ellipse(x, y - 32, 14, 4.5, 0, 0, 7); fo(c, '#c9a040', 1.4);
     if (lit) for (let i = -1; i <= 1; i++) { const f = 1 + Math.sin(t * 14 + i * 2) * .18; c.fillStyle = '#ffcf5a'; c.beginPath(); c.ellipse(x + i * 8, y - 39, 2.8 * f, 6 * f, 0, 0, 7); c.fill(); c.fillStyle = '#fff3c0'; c.beginPath(); c.ellipse(x + i * 8, y - 38, 1.2 * f, 3 * f, 0, 0, 7); c.fill(); }
   }
   function lantern(c, x, y, t) {
+    if (IMG.lantern) { softShadow(c, x, y + 1, 10, 4, .3); spr(c, 'lantern', x, y + 3, null, 100); const f = .85 + Math.sin(t * 11 + x) * .1; c.save(); c.globalCompositeOperation = 'lighter'; const g = c.createRadialGradient(x - 17, y - 52, 1, x - 17, y - 52, 26); g.addColorStop(0, `rgba(255,190,90,${.55 * f})`); g.addColorStop(1, 'rgba(255,140,40,0)'); c.fillStyle = g; c.beginPath(); c.arc(x - 17, y - 52, 26, 0, 7); c.fill(); c.restore(); return; }
     rr(c, x - 2.5, y - 70, 5, 72, 2); fo(c, '#4a3020', 1.4);
     c.beginPath(); c.moveTo(x, y - 70); c.lineTo(x + 16, y - 70); c.lineWidth = 3; c.strokeStyle = '#4a3020'; c.stroke();
     const f = .85 + Math.sin(t * 11 + x) * .1;
@@ -675,6 +739,7 @@
   }
   function hearth(c, t) {
     const x = 1790, y = 1100;
+    if (IMG.hearth) { c.save(); c.globalCompositeOperation = 'lighter'; const g = c.createRadialGradient(x - 6, y - 10, 2, x - 6, y - 10, 34); g.addColorStop(0, `rgba(255,150,50,${.55 + Math.sin(t * 12) * .1})`); g.addColorStop(1, 'rgba(255,100,20,0)'); c.fillStyle = g; c.beginPath(); c.arc(x - 6, y - 10, 34, 0, 7); c.fill(); c.restore(); spr(c, 'hearth', x + 14, y + 16, 92); return; }
     for (const [dx, dy] of [[-13, 0], [13, 0], [0, -13]]) { c.beginPath(); c.arc(x + dx, y + dy, 9, 0, 7); fo(c, '#7a4a2a', 1.4); }
     c.save(); c.globalCompositeOperation = 'lighter'; const g = c.createRadialGradient(x, y, 2, x, y, 26); g.addColorStop(0, 'rgba(255,150,50,.6)'); g.addColorStop(1, 'rgba(255,100,20,0)'); c.fillStyle = g; c.beginPath(); c.arc(x, y, 26, 0, 7); c.fill(); c.restore();
     c.fillStyle = '#ff7a1a'; c.beginPath(); c.ellipse(x, y + 2, 10 + Math.sin(t * 12) * 2, 6, 0, 0, 7); c.fill();
@@ -732,12 +797,14 @@
   }
   function haystack(c) {
     const x = 730, y = 112;
+    if (IMG.hay) { softShadow(c, x + 8, y + 3, 44, 12, .25); spr(c, 'hay', x, y + 8, null, 100); return; }
     c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(x + 8, y + 4, 44, 12, 0, 0, 7); c.fill();
     rr(c, x - 2, y - 92, 4, 30, 2); fo(c, '#6b4a2a', 1.2);
     c.beginPath(); c.moveTo(x - 40, y); c.quadraticCurveTo(x - 44, y - 50, x, y - 70); c.quadraticCurveTo(x + 44, y - 50, x + 40, y); c.closePath(); fo(c, '#d9b54a', 2);
     c.strokeStyle = 'rgba(140,100,30,.6)'; c.lineWidth = 1.4; c.beginPath(); for (let k = -30; k <= 30; k += 7) { c.moveTo(x + k, y - 4); c.quadraticCurveTo(x + k * .7, y - 40, x + k * .2, y - 64); } c.stroke();
   }
   function well(c, t) {
+    if (IMG.well) { softShadow(c, P.well.x, P.well.y + 22, 40, 10, .3); spr(c, 'well', P.well.x, P.well.y + 30, 92); return; }
     c.save(); c.translate(P.well.x, P.well.y);
     rr(c, -30, -50, 7, 52, 2); fo(c, '#5a3a22', 1.6); rr(c, 23, -50, 7, 52, 2); fo(c, '#5a3a22', 1.6);
     rr(c, -34, -56, 68, 8, 3); fo(c, '#6b4a2a', 1.6);
@@ -748,6 +815,7 @@
   }
   function cart(c, t) {
     const x = 1235, y = 650;
+    if (IMG.cart) { softShadow(c, x, y + 4, 54, 12, .25); spr(c, 'cart', x, y + 12, 128); return; }
     c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(x, y + 4, 54, 12, 0, 0, 7); c.fill();
     c.strokeStyle = OL; c.lineWidth = 6; c.beginPath(); c.moveTo(x - 30, y - 14); c.lineTo(x - 82, y - 4); c.stroke(); c.strokeStyle = '#7a5230'; c.lineWidth = 3.5; c.stroke();
     c.beginPath(); c.moveTo(x - 36, y - 20); c.quadraticCurveTo(x + 6, y - 62, x + 46, y - 20); c.lineTo(x + 46, y - 10); c.lineTo(x - 36, y - 10); c.closePath(); fo(c, '#c8a060', 2);
@@ -769,12 +837,14 @@
     const cl = ['#d6336c', '#f4efe2', '#3949ab', '#e8a317', '#14a39a'];
     for (let i = 0; i < 5; i++) { const u = (i + .7) / 6, x = x0 + (x1 - x0) * u, y = y0 - 46 + Math.sin(u * Math.PI) * 9; c.save(); c.translate(x, y); c.transform(1, 0, Math.sin(t * 2.4 + i) * .15, 1, 0, 0); rr(c, -8, 0, 16, 20 + (i % 2) * 6, 2); fo(c, cl[i], 1.2); c.restore(); }
   }
-  function pots(c, x, y) { for (const [dx, dy, s] of [[0, 0, 1], [16, 4, .8], [-12, 6, .7]]) { c.beginPath(); c.ellipse(x + dx, y + dy - 8 * s, 9 * s, 9 * s, 0, 0, 7); fo(c, '#a8552c', 1.4); c.beginPath(); c.ellipse(x + dx, y + dy - 16 * s, 5 * s, 2.2 * s, 0, 0, 7); fo(c, '#6e3018', 1); c.fillStyle = 'rgba(255,220,180,.25)'; c.beginPath(); c.arc(x + dx - 3 * s, y + dy - 11 * s, 2.4 * s, 0, 7); c.fill(); } }
+  function pots(c, x, y) { if (IMG.pots) { spr(c, 'pots', x, y + 4, 50); return; } potsCode(c, x, y); }
+  function potsCode(c, x, y) { for (const [dx, dy, s] of [[0, 0, 1], [16, 4, .8], [-12, 6, .7]]) { c.beginPath(); c.ellipse(x + dx, y + dy - 8 * s, 9 * s, 9 * s, 0, 0, 7); fo(c, '#a8552c', 1.4); c.beginPath(); c.ellipse(x + dx, y + dy - 16 * s, 5 * s, 2.2 * s, 0, 0, 7); fo(c, '#6e3018', 1); c.fillStyle = 'rgba(255,220,180,.25)'; c.beginPath(); c.arc(x + dx - 3 * s, y + dy - 11 * s, 2.4 * s, 0, 7); c.fill(); } }
 
   /* ---- animals ---- */
   const COWS = [{ x: 300, y: 905, f: 1, col: '#f1ece0', sp: '#5a4030' }, { x: 1860, y: 600, f: -1, col: '#8a5a38', sp: '#f1ece0' }];
   function cow(c, k, t) {
     const o = COWS[k], graze = Math.sin(t * .7 + k * 2) > -.2, hb = graze ? 6 + Math.sin(t * 3 + k) * 1.5 : 0;
+    if (IMG['cow' + k]) { softShadow(c, o.x, o.y + 2, 40, 9, .28); c.save(); c.translate(o.x, o.y + 4); c.scale(1, 1 + Math.sin(t * 1.6 + k) * .012); spr(c, 'cow' + k, 0, 0, 100, null, o.f < 0); c.restore(); return; }
     c.save(); c.translate(o.x, o.y); c.scale(o.f, 1);
     c.fillStyle = 'rgba(0,0,0,.28)'; c.beginPath(); c.ellipse(0, 2, 34, 8, 0, 0, 7); c.fill();
     for (const lx of [-20, -12, 14, 22]) { rr(c, lx - 3, -18, 6, 20, 2); fo(c, shade(o.col, .85), 1.4); }
@@ -800,6 +870,7 @@
     }
   }
   function hen(c, h, t) {
+    if (IMG.hen) { softShadow(c, h.x, h.y + 1, 9, 3, .25); c.save(); c.translate(h.x, h.y + 2); c.rotate(h.peck * .35 * (h.f < 0 ? -1 : 1)); spr(c, 'hen', 0, 0, null, 30, h.f < 0); c.restore(); return; }
     c.save(); c.translate(h.x, h.y); c.scale(h.f, 1);
     c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(0, 1, 9, 3, 0, 0, 7); c.fill();
     c.strokeStyle = '#d9a03a'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(-2, -5); c.lineTo(-3, 0); c.moveTo(2, -5); c.lineTo(2, 0); c.stroke();
@@ -813,6 +884,7 @@
   }
   function dog(c, t) {
     const x = 1160, y = 820, wag = Math.sin(t * 9) * .5;
+    if (IMG.dog) { softShadow(c, x, y + 2, 28, 6, .25); c.save(); c.translate(x, y + 4); c.scale(1, 1 + Math.sin(t * 1.4) * .02); spr(c, 'dog', 0, 0, 62); c.restore(); return; }
     c.fillStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(x, y + 2, 22, 6, 0, 0, 7); c.fill();
     c.save(); c.translate(x - 18, y - 8); c.rotate(-.6 + wag); c.strokeStyle = OL; c.lineWidth = 4; c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(-8, -4, -12, -10); c.stroke(); c.strokeStyle = '#c99a5a'; c.lineWidth = 2.4; c.stroke(); c.restore();
     c.beginPath(); c.ellipse(x, y - 8, 20, 9, 0, 0, 7); fo(c, '#c99a5a', 1.8);
@@ -827,10 +899,19 @@
 
   /* Draw layers. ground: before players; tall: depth sorted with players. */
   function drawGround(c, t, view, task) {
-    if (!world) buildWorld();
-    c.drawImage(world, 0, 0);
-    paddyBlades(c, t, view.x0, view.y0, view.x1, view.y1);
-    pond(c, t);
+    if (IMG.ground) {
+      c.drawImage(IMG.ground, 0, 0, R.W, R.H);
+      // gentle living water on the painted pond
+      const p = P.pond; c.save(); c.beginPath(); c.ellipse(p.x, p.y, p.rx * .92, p.ry * .9, 0, 0, 7); c.clip();
+      c.strokeStyle = 'rgba(255,255,255,.22)'; c.lineWidth = 1.4;
+      for (let i = 0; i < 4; i++) { const r = ((t * 14 + i * 40) % 160); c.globalAlpha = 1 - r / 160; c.beginPath(); c.ellipse(p.x - 60 + i * 40, p.y + (i % 2) * 20 - 10, r * .45, r * .2, 0, 0, 7); c.stroke(); }
+      c.globalAlpha = 1; c.restore();
+    } else {
+      if (!world) buildWorld();
+      c.drawImage(world, 0, 0);
+      paddyBlades(c, t, view.x0, view.y0, view.x1, view.y1);
+      pond(c, t);
+    }
     task(c);
   }
   function drawTall(c, t, sortedPeople, drawPerson, underAmb) {
@@ -839,9 +920,9 @@
     const items = [];
     for (let i = 0; i < PALMS.length; i++) items.push([PALMS[i][1], () => palm(c, PALMS[i][0], PALMS[i][1], t, i)]);
     for (const [x, y, k] of TREES) items.push([y, () => tree(c, x, y, t, k)]);
-    for (let i = 0; i < BANANA.length; i++) items.push([BANANA[i][1], () => drawSprite(c, bananaSprite(i), BANANA[i][0], BANANA[i][1], t, .03)]);
+    for (let i = 0; i < BANANA.length; i++) items.push([BANANA[i][1], () => { if (IMG.banana) { softShadow(c, BANANA[i][0] + 8, BANANA[i][1] + 2, 30, 8, .22); swaySpr(c, 'banana', BANANA[i][0], BANANA[i][1] + 4, 128, t, .03, i % 2 === 1); } else drawSprite(c, bananaSprite(i), BANANA[i][0], BANANA[i][1], t, .03); }]);
     items.push([P.bodhi.y + 14, () => bodhi(c, t)]);
-    items.push([P.stupa.y + 10, () => { const s = stupaSprite(); c.drawImage(s.cv, P.stupa.x - s.ox, P.stupa.y - s.oy); }]);
+    items.push([P.stupa.y + 10, () => { if (IMG.stupa) { softShadow(c, P.stupa.x + 10, P.stupa.y + 50, 70, 16, .25); spr(c, 'stupa', P.stupa.x, P.stupa.y + 62, 150); return; } const s = stupaSprite(); c.drawImage(s.cv, P.stupa.x - s.ox, P.stupa.y - s.oy); }]);
     items.push([290, () => shrine(c)]);
     items.push([750, () => kade(c)]);
     items.push([1010, () => house(c, 0)]);
@@ -906,5 +987,5 @@
     }
   }
 
-  window.Art = { CLOTH, SKIN, STYLES, HAIRS, shade, villager, ghost, body, mask, maskCanvas, villagerCanvas, drawGround, drawTall, drawFireflies, lampStand };
+  window.Art = { IMG, has, CLOTH, SKIN, STYLES, HAIRS, shade, villager, ghost, body, mask, maskCanvas, villagerCanvas, drawGround, drawTall, drawFireflies, lampStand };
 })();

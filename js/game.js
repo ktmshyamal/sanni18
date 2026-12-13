@@ -1455,7 +1455,7 @@ function draw(ts) {
   ctx.restore();
 
   // lighting
-  const dark = mode === 'title' ? .38 : (pl && !iDead) ? .9 : .45;
+  const dark = mode === 'title' ? .38 : (pl && !iDead) ? (G.night || (G.fx && G.fx.t === 'dark') || G.sab ? .9 : .76) : .4;
   lctx.setTransform(1, 0, 0, 1, 0, 0); lctx.globalCompositeOperation = 'source-over'; lctx.clearRect(0, 0, lc.width, lc.height);
   lctx.fillStyle = `rgba(10,10,38,${dark})`; lctx.fillRect(0, 0, lc.width, lc.height);
   lctx.globalCompositeOperation = 'destination-out';
