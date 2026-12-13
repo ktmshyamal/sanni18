@@ -75,7 +75,13 @@
     { id: 'gokkola', ty: 'dots', x: 300, y: 335, n: 'ගොක්කොළ සැරසිලි', e: 'Make gokkola decorations', s: 'අංක 1 සිට පිළිවෙලට තිත් යා කරන්න', place: 'තොවිල් මඩුව' },
     { id: 'polgama', ty: 'spin', x: 1700, y: 1305, n: 'පොල් ගාන්න', e: 'Grate coconut', s: 'ඇඟිල්ලෙන් රවුමට කරකවන්න', place: 'මුළුතැන්ගෙය' },
     { id: 'kurullo', ty: 'whack', x: 560, y: 1275, n: 'කුරුල්ලෝ පන්නන්න', e: 'Scare birds off the paddy', s: 'ගොයමට එන කුරුල්ලන්ට ඔබන්න', place: 'කුඹුර' },
-    { id: 'kema', ty: 'group', x: 1560, y: 770, n: 'එකට කෑම', e: 'Eat together', s: 'තව කෙනෙක් එක්ක එකට කන්න — තනියම බැහැ', place: 'කෑම පැදුර' }
+    { id: 'kema', ty: 'group', x: 1560, y: 770, n: 'එකට කෑම', e: 'Eat together', s: 'තව කෙනෙක් එක්ක එකට කන්න — තනියම බැහැ', place: 'කෑම පැදුර' },
+    { id: 'maalu', ty: 'fish', x: 1300, y: 1290, n: 'මාළු බාන්න', e: 'Fish at the wewa', s: 'පාවෙන බෝලය ගිලෙද්දී ඉක්මනට ඔබන්න', place: 'වැව' },
+    { id: 'gawaya', ty: 'cow', x: 370, y: 905, n: 'ගවයාට කන්න', e: 'Feed the cow', s: 'තණකොළ මිටි ගවයාගේ කට ළඟට අදින්න', place: 'තණබිම' },
+    { id: 'athugana', ty: 'sweep', x: 1800, y: 320, n: 'මිදුල අතුගාන්න', e: 'Sweep the shrine yard', s: 'ඉලපත් කොස්සෙන් කොළ ඔක්කොම වම් පැත්තේ ගොඩට අදින්න', place: 'දේවාල මිදුල' },
+    { id: 'mal', ty: 'flower', x: 1790, y: 525, n: 'මල් පූජාව', e: 'Offer flowers at the stupa', s: 'ආසනයේ පේන පිළිවෙලට මල් තියන්න', place: 'ස්තූපය' },
+    { id: 'the', ty: 'tea', x: 345, y: 865, n: 'කිරි තේ අදින්න', e: 'Pull milk tea at the kade', s: 'ඔබාගෙන ඉඳලා තේ අදින්න, කොළ ඉරට ආවම අතහරින්න', place: 'කඩේ' },
+    { id: 'saranga', ty: 'kite', x: 1230, y: 385, n: 'සරුංගලය යවන්න', e: 'Fly the kite', s: 'සරුංගලය කොළ කොටුව ඇතුළේ තියාගන්න — ඇඟිල්ලෙන් අදින්න', place: 'පිට්ටනිය' }
   ];
   const TASK_N = 5;
   // Secret yaka paths: crossroads where demons travel (only the yaka sees them)

@@ -768,6 +768,11 @@ function openTask(t) {
   modal = { t }; $('#tt').textContent = t.n; $('#ts').textContent = t.s; const tm = $('#tm'); tm.textContent = ''; tm.className = 'msg';
   const body = $('#tbody'); body.innerHTML = '';
   const st = document.createElement('div'); st.className = 'stage'; body.appendChild(st);
+  if (window.Tasks && Tasks.has(t.ty)) {
+    window.__meLook = me.lk;
+    modal.stop = Tasks.open(t, { st, msg: m => { tm.textContent = m; tm.className = 'msg'; }, finish: () => finishTask(t), tap: () => SFX.tap(), bad: () => SFX.bad(), drum: () => SFX.drum(), thud: () => { try { bera('T', ac() ? ac().currentTime : 0, .5); } catch (e) {} }, companions: () => companions(t), LP, LR });
+    body.classList.remove('two'); openOv('#task'); return;
+  }
   if (t.ty === 'breathe') {
     st.innerHTML = '<div class="ring"></div><div class="breath" id="br"></div><div class="cnt" id="bc">0 / 4</div>';
     const br = $('#br'); let n = 0, s = 0; const t0 = performance.now();

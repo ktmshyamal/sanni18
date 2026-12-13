@@ -285,3 +285,6 @@
 .ivb>*{flex:1}
 .ivb>.hide{display:none}
 .room{overflow-y:auto;min-height:0}
+
+#task .stage{height:min(320px,calc(100dvh - 110px));background:#1a1430}
+#task .box{padding-bottom:10px}
