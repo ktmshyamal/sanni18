@@ -3,7 +3,7 @@
    - 'peer'  : the public app — PeerJS (WebRTC). The first player to open a room code becomes its host and relays everyone's state.
    - 'local' : ?local in the URL — several tabs on one computer (for testing) */
 (function () {
-  const Net = { kind: null, myId: null, hostId: null, states: new Map(), my: {}, onChange: null, onLost: null };
+  const Net = { staleMs: 40000, seenAt: new Map(), kind: null, myId: null, hostId: null, states: new Map(), my: {}, onChange: null, onLost: null };
   const fire = () => { if (Net.onChange) Net.onChange(); };
   Net.list = () => [...Net.states].map(([id, s]) => ({ id, s: s || {}, me: id === Net.myId }));
   Net.isHost = () => !!Net.myId && Net.hostId === Net.myId;
@@ -38,7 +38,7 @@
     const bc = new BroadcastChannel('sanni-' + code);
     Net.kind = 'local';
     Net.myId = Math.random().toString(36).slice(2, 10);
-    const seen = new Map();
+    const seen = Net.seenAt;
     Net.states.set(Net.myId, Net.my);
     let pend = true;
     impl = { send: () => { pend = true; } };
@@ -50,7 +50,7 @@
     setInterval(() => {
       const now = Date.now();
       if (pend || now - (impl.last || 0) > 1000) { bc.postMessage({ id: Net.myId, s: Net.my }); pend = false; impl.last = now; }
-      for (const [id, t] of seen) if (now - t > 4000) { seen.delete(id); Net.states.delete(id); electByT(); fire(); }
+      for (const [id, t] of seen) if (now - t > Net.staleMs) { seen.delete(id); Net.states.delete(id); electByT(); fire(); }
     }, 60);
     addEventListener('pagehide', () => bc.postMessage({ id: Net.myId, bye: 1 }));
     electByT(); fire();
@@ -65,7 +65,7 @@
     const me = Net.myId = 'p' + Math.random().toString(36).slice(2, 10);
     Net.states = new Map([[me, Net.my]]);
     const topic = 'sanni18lk/v2/' + String(code).toLowerCase();
-    const seen = new Map(), seq = new Map(), senders = [];
+    const seen = Net.seenAt, seq = new Map(), senders = [];
     let q = 0, pend = true, last = 0;
     const drop = id => { seen.delete(id); seq.delete(id); if (Net.states.delete(id)) { electByT(); fire(); } };
     const onMsg = raw => {
@@ -92,7 +92,7 @@
         for (const url of ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt']) {
           try {
             waiting++;
-            const cl = M.connect(url, { clean: true, connectTimeout: 8000, reconnectPeriod: 2500, keepalive: 30, will: { topic, payload: JSON.stringify({ id: me, bye: 1 }), qos: 0, retain: false } });
+            const cl = M.connect(url, { clean: true, connectTimeout: 8000, reconnectPeriod: 2500, keepalive: 30 });
             let once = false; const ok1 = () => { if (!once) { once = true; fin(); } };
             cl.on('connect', () => { cl.subscribe(topic); connected++; pend = true; ok1(); });
             cl.on('error', ok1); setTimeout(ok1, 8000);
@@ -122,8 +122,10 @@
         const str = JSON.stringify({ id: me, q: ++q, s: Net.my });
         for (const f of senders) f(str);
       }
-      for (const [id, t] of seen) if (now - t > 9000) drop(id);
+      for (const [id, t] of seen) if (now - t > Net.staleMs) drop(id);
     }, 45);
+    // phones pause the page when you switch to WhatsApp; say hello again the moment we are back
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) { pend = true; last = 0; } });
     electByT(); fire();
     return true;
   };

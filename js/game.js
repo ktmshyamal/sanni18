@@ -128,7 +128,7 @@ const avSrc = lk => 'img/av' + (((Array.isArray(lk) ? lk[4] : 0) | 0) % AV.lengt
 const me = { n: '', lk: store.get('lk', [0, 6, 2, 3, 0]), x: 1000, y: 820, f: 1, mv: false, t: 0 };
 if (me.lk.length < 5) me.lk[4] = 0;
 let mode = 'title'; // title | net | solo
-let joined = false, G = R.lobby(), roomCode = 'design';
+let hostAway = false, joined = false, G = R.lobby(), roomCode = 'design';
 let Y = [], myY = null, myTasks = [], done = new Set(), bellLeft = 1, curseReady = 0, powReady = 0, wasDead = false;
 let modal = null, voteSel = null, voted = false, meetEnd = 0, chatLog = [], chatSeen = new Set();
 let cuK = 0, callK = 0, pwK = 0, sayK = 0, lastHostG = null, wasHost = false, bellRing = 0;
@@ -376,8 +376,12 @@ async function go(create) {
   // find the live room (its host publishes the game state)
   const findHost = () => { for (const [id, s] of Net.states) if (id !== Net.myId && s && s.g && s.n) return [id, s]; return null; };
   let found = null;
-  const until = Date.now() + (create ? 1500 : 8000);
-  while (Date.now() < until && !(found = findHost())) await new Promise(r => setTimeout(r, 250));
+  // a host who just went to WhatsApp to send the link is paused for a while: keep waiting for them
+  const t0 = Date.now(), until = t0 + (create ? 1500 : 60000);
+  while (Date.now() < until && !(found = findHost())) {
+    if (!create) { const s = Math.round((Date.now() - t0) / 1000); st.textContent = s < 4 ? 'කාමරය හොයමින්…' : 'Host එනකම් බලාගෙන ඉන්නවා… (' + s + 's) — Host ට game එක open කරලා තියන්න කියන්න'; }
+    await new Promise(r => setTimeout(r, 250));
+  }
   if (create && found) { closeRoom('කේතය වෙන කාමරයකට ගැටුණා. ආයෙ "අලුත් කාමරයක්" ඔබන්න.'); return; }
   if (!create) {
     if (!found) { closeRoom('"' + roomCode.toUpperCase() + '" කියලා කාමරයක් නැහැ, නැත්නම් ඒක වැසිලා. Host ගෙන් අලුත් කේතයක් ඉල්ලන්න.'); return; }
@@ -395,7 +399,11 @@ async function go(create) {
   if (create) setTimeout(openInvite, 900);
   // the room lives only while its host is here; once the host leaves nobody can use the code again
   setInterval(() => {
-    if (roomHost && roomHost !== Net.myId && !Net.states.has(roomHost)) { roomHost = null; closeRoom('Host ගියා — කාමරය වැසුණා. අලුත් කාමරයක් හදන්න.'); }
+    if (roomHost && roomHost !== Net.myId && !Net.states.has(roomHost)) { roomHost = null; closeRoom('Host ගියා — කාමරය වැසුණා. අලුත් කාමරයක් හදන්න.'); return; }
+    // host paused (switched app / weak signal): tell everyone to wait instead of throwing them out
+    const hs = roomHost && roomHost !== Net.myId && Net.seenAt.get(roomHost), away = hs && Date.now() - hs > 5000;
+    if (away && !hostAway) { hostAway = true; if ($('#hud').classList.contains('hide')) toast('Host නැවතිලා — ආපහු එනකම් ටිකක් ඉන්න…', '#ffd27a'); else notify({ t: 'Host නැවතිලා', s: 'Host ආපහු එනකම් ටිකක් ඉන්න…', ic: 'bell', ms: 4000 }); }
+    else if (!away && hostAway) { hostAway = false; notify({ t: 'Host ආපහු ආවා', s: 'දිගටම සෙල්ලම් කරන්න', ic: 'bell', ms: 2200 }); }
     // late arrivals during a round are turned away by the host's state
   }, 1000);
   joined = true; onNet();
