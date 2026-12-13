@@ -315,6 +315,10 @@ drawOpts();
 $('#nm').value = store.get('name', '');
 const hashRoom = decodeURIComponent((location.hash || '').slice(1)).toLowerCase().replace(/[^a-z0-9-]/g, '');
 $('#rc').value = hashRoom ? hashRoom.toUpperCase() : '';
+if (hashRoom) {
+  const goJoin = () => { $('#menu').classList.add('hide'); $('#stMsg').textContent = 'කාමරය ' + hashRoom.toUpperCase() + ' — නම දාලා "කාමරයට යන්න" ඔබන්න.'; };
+  const w = setInterval(() => { if (!document.getElementById('load') || $('#load').classList.contains('out')) { clearInterval(w); goJoin(); } }, 200);
+}
 
 let roomNS = null, transport = null;
 (async () => {
@@ -382,6 +386,7 @@ async function go(create) {
   me.t = Math.max(Date.now(), maxT + 1);
   Net.set({ n: me.n, lk: me.lk, t: me.t, x: Math.round(me.x), y: Math.round(me.y), f: me.f });
   if (create) roomHost = Net.myId;
+  if (create) setTimeout(openInvite, 900);
   // the room lives only while its host is here; once the host leaves nobody can use the code again
   setInterval(() => {
     if (roomHost && roomHost !== Net.myId && !Net.states.has(roomHost)) { roomHost = null; closeRoom('Host ගියා — කාමරය වැසුණා. අලුත් කාමරයක් හදන්න.'); }
@@ -535,6 +540,32 @@ function openCodex(i) {
   c.classList.remove('hide');
 }
 
+// ---------------- invite ----------------
+const PUBLIC_URL = 'https://ktmshyamal.github.io/sanni18/';
+function inviteUrl() {
+  const C = roomCode.toUpperCase();
+  if (/claude/.test(location.host)) return '';
+  if (/github\.io$/.test(location.hostname)) return location.origin + location.pathname + '#' + C;
+  return PUBLIC_URL + '#' + C;
+}
+function inviteText() { const u = inviteUrl(); return 'සන්නි 18 සෙල්ලම් කරන්න එන්න! 🥁\nකාමර කේතය: ' + roomCode.toUpperCase() + (u ? '\n' + u : ''); }
+function openInvite() {
+  $('#ivCode').textContent = roomCode.toUpperCase();
+  const u = inviteUrl(); $('#ivUrl').value = u || roomCode.toUpperCase(); $('#ivUrl').classList.toggle('hide', !u);
+  $('#ivShare').classList.toggle('hide', !navigator.share);
+  $('#invite').classList.remove('hide');
+}
+$('#ivOk').onclick = () => $('#invite').classList.add('hide');
+$('#invite').onclick = e => { if (e.target === $('#invite')) $('#invite').classList.add('hide'); };
+$('#ivUrl').onfocus = e => e.target.select();
+$('#ivWa').onclick = () => { window.open('https://wa.me/?text=' + encodeURIComponent(inviteText()), '_blank'); };
+$('#ivShare').onclick = () => { navigator.share({ title: 'සන්නි 18', text: inviteText() }).catch(() => {}); };
+$('#ivCopy').onclick = () => {
+  const t = inviteText(), done = () => toast('Copy වුණා — දැන් paste කරලා යවන්න', '#8ff0a4');
+  const fb = () => { const el = $('#ivUrl'); el.value = t.replace(/\n/g, ' '); el.focus(); el.select(); try { document.execCommand('copy'); done(); } catch (e) { toast('Link එක ඔබාගෙන ඉඳලා copy කරන්න', '#fff'); } };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done, fb); else fb();
+};
+
 // ---------------- lobby ----------------
 let lobDirty = true, lobKey = '';
 const thumbCache = new Map();
@@ -559,15 +590,12 @@ function renderLobby() {
   lob.innerHTML = `<div class="lbTop"><button type="button" class="sq" id="lbLeave" aria-label="Leave">${Icons.svg('back', 24)}</button><span class="lbt">${Icons.svg('confuse', 20)} බහු ක්‍රීඩක</span><span class="sp"></span><button type="button" class="sq" id="lbHide" aria-label="Walk in the village">${Icons.svg('path', 24)}</button><button type="button" class="sq" id="bookB" aria-label="Sanni book">${Icons.svg('eye', 24)}</button><button type="button" class="sq" id="lbChar" aria-label="Character">${Icons.svg('disguise', 24)}</button></div>
   <div class="lbMain"><div class="woodp" style="display:grid;grid-template-rows:auto minmax(0,1fr);min-height:0"><div style="text-align:center;margin-top:-14px"><span class="ribbon sm">ක්‍රීඩකයන් · ${list.length}</span></div><div class="pcards">${cards.join('')}</div></div>
   <div class="room parch"><div class="rh"><span class="ribbon sm" style="font-size:16px">කාමරය</span></div>
-  <label class="lbl">${Icons.svg('lamp', 14)} කාමර කේතය</label><div class="rcode"><b>${esc(roomCode.toUpperCase())}</b><button type="button" id="shareB" aria-label="Copy invite link">${Icons.svg('possess', 20)}</button></div>
+  <label class="lbl">${Icons.svg('lamp', 14)} කාමර කේතය</label><div class="rcode"><b>${esc(roomCode.toUpperCase())}</b><button type="button" id="shareB" aria-label="Copy invite link">${Icons.svg('possess', 20)}</button></div><button type="button" class="rinv" id="invB">${Icons.svg('report', 18)} යාළුවන්ට link එක යවන්න</button>
   ${ROWS.map(([k, vals, ic, lab, fmt]) => `<div class="srow"><span style="display:grid;place-items:center">${Icons.svg(ic, 18)}</span><button type="button" data-k="${k}" data-d="-1" ${host ? '' : 'disabled'} aria-label="less">◀</button><span>${fmt(c[k])}<small>${lab}</small></span><button type="button" data-k="${k}" data-d="1" ${host ? '' : 'disabled'} aria-label="more">▶</button></div>`).join('')}</div></div>
   <div class="lbBot">${host ? `<button type="button" class="redbtn" id="goB" ${list.length < 3 || !allReady ? 'disabled' : ''}>ආරම්භ කරන්න</button>` : `<button type="button" class="redbtn ${meReady ? 'ready' : ''}" id="rdB">${meReady ? '✓ සූදානම්' : 'සූදානම්'}</button>`}<p>${!joined ? 'සම්බන්ධ වෙමින්…' : host ? (list.length < 3 ? 'අවම 3 දෙනෙක් ඕනේ — + ඔබලා link එක යවන්න' : allReady ? 'හැමෝම සූදානම්!' : 'හැමෝම "සූදානම්" ඔබනකම් ඉන්න') : meReady ? 'Host ' + esc(hs && hs.n || '') + ' පටන් ගන්නකම් ඉන්න' : 'ලෑස්ති නම් "සූදානම්" ඔබන්න'}</p></div>`;
   const rdB = $('#rdB'); if (rdB) rdB.onclick = () => { SFX.drum(); Net.set({ rd: meReady ? null : 1 }); lobDirty = true; };
-  const share = () => {
-    const url = location.href.split('#')[0] + '#' + roomCode;
-    const ok = () => toast('Link copy වුණා', '#8ff0a4');
-    if (navigator.clipboard) navigator.clipboard.writeText(/claude/.test(location.host) ? roomCode : url).then(ok, () => toast(roomCode, '#fff')); else toast(roomCode, '#fff');
-  };
+  const share = openInvite;
+  $('#invB').onclick = openInvite;
   $('#shareB').onclick = share; lob.querySelectorAll('.inv').forEach(b => { b.onclick = share; });
   $('#bookB').onclick = () => openCodex(0);
   $('#lbHide').onclick = () => { lobMin = true; lobDirty = true; renderLobby(); };
