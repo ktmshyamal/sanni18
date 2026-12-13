@@ -274,6 +274,10 @@ $('#howB').onclick = () => openOv('#how'); $('#howX').onclick = () => closeOv('#
   $('#chB').addEventListener('click', () => sheet(null)); $('#bookT').addEventListener('click', () => sheet(null)); $('#howB').addEventListener('click', () => sheet(null));
   $('#fsT').onclick = () => { goLand(); sheet(null); };
   $('#testB').onclick = () => { SFX.tap(); sheet('#testS'); };
+  // Test run is hidden: only unlocked on this device via ?test link or 7 taps on the Settings title
+  try { const q = new URLSearchParams(location.search).get('test'); if (q === '1') store.set('dev', true); if (q === '0') store.set('dev', false); } catch (e) {}
+  const devUI = () => $('#testB').classList.toggle('hide', !store.get('dev', false)); devUI();
+  { let n = 0, last = 0; $('#setH').addEventListener('click', () => { const now = Date.now(); n = now - last < 700 ? n + 1 : 1; last = now; if (n >= 7) { n = 0; const on = !store.get('dev', false); store.set('dev', on); devUI(); SFX.tap(); notify({ t: on ? 'Test run ON' : 'Test run OFF', s: on ? 'මේ ෆෝන් එකේ විතරයි' : 'සැඟවුණා', ic: 'use' }); } }); }
   ico('#oiTs', 'use');
   $('#chB').onclick = () => $('#chars').classList.remove('hide');
   $('#backB').onclick = () => { $('#menu').classList.remove('hide'); };
