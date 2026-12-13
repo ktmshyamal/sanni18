@@ -276,7 +276,7 @@ $('#howB').onclick = () => openOv('#how'); $('#howX').onclick = () => closeOv('#
   $('#testB').onclick = () => { SFX.tap(); sheet('#testS'); };
   // Test run is hidden: only unlocked on this device via ?test link or 7 taps on the Settings title
   try { const q = new URLSearchParams(location.search).get('test'); if (q === '1') store.set('dev', true); if (q === '0') store.set('dev', false); } catch (e) {}
-  const devUI = () => $('#testB').classList.toggle('hide', !store.get('dev', false)); devUI();
+  const devUI = () => { const on = !!store.get('dev', false); $('#testB').classList.toggle('hide', !on); $('#newB').classList.toggle('hide', !on); }; devUI();
   { let n = 0, last = 0; $('#setH').addEventListener('click', () => { const now = Date.now(); n = now - last < 700 ? n + 1 : 1; last = now; if (n >= 7) { n = 0; const on = !store.get('dev', false); store.set('dev', on); devUI(); SFX.tap(); notify({ t: on ? 'Test run ON' : 'Test run OFF', s: on ? 'මේ ෆෝන් එකේ විතරයි' : 'සැඟවුණා', ic: 'use' }); } }); }
   ico('#oiTs', 'use');
   $('#chB').onclick = () => $('#chars').classList.remove('hide');
@@ -351,7 +351,7 @@ function closeRoom(msg) {
   toast(msg, '#ff9d8a'); setTimeout(() => { location.hash = ''; location.reload(); }, 2200);
 }
 try { const m = sessionStorage.getItem('sanniMsg'); if (m) { sessionStorage.removeItem('sanniMsg'); setTimeout(() => { $('#stMsg').textContent = m; }, 400); } } catch (e) {}
-$('#newB').onclick = () => go(true);
+$('#newB').onclick = () => { if (store.get('dev', false)) go(true); };
 $('#form').addEventListener('submit', e => { e.preventDefault(); go(false); });
 async function go(create) {
   ac(); goLand();
