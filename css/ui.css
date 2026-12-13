@@ -261,3 +261,4 @@
 @media(max-height:520px){#avCards .ccard img{aspect-ratio:5/4;object-position:top}.ccard b{font-size:12.5px;padding:2px}.csr{grid-template-columns:minmax(0,.75fr) minmax(0,1.25fr)}.csinfo .sw button{width:21px;height:21px;min-height:21px}.csinfo .abl{display:grid}.csinfo .abl div{font-size:11px;grid-template-columns:24px minmax(0,1fr);gap:5px}.csinfo .abl span{width:24px;height:24px}.csinfo .note{display:none}.cgrid{padding:6px}}
 #hud .acts{padding-bottom:12px}
 #hud .joyb{display:none!important}
+#joyB[hidden]{display:none!important}

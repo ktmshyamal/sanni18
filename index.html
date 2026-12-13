@@ -318,7 +318,7 @@ input,select{font:inherit;font-size:16px;color:var(--ink);background:rgba(0,0,0,
   <div class="hrow"><span class="chip hide" id="alive"></span><button type="button" class="rb" id="sndB" aria-label="Sound"></button><button type="button" class="rb" id="quitB" aria-label="Leave"></button></div>
   <canvas id="mini" width="236" height="236" class="hide"></canvas>
  </div>
- <div class="hb"><div class="joyb" id="joyB"><i id="joyK"></i></div><div class="mecard hide" id="mecard"><img id="meImg" alt=""><div><b id="meName"></b><div class="life"><i id="lifeBar"></i><span id="lifeTxt"></span></div></div></div></div>
+ <div class="hb"><div class="joyb" id="joyB" hidden><i id="joyK"></i></div><div class="mecard hide" id="mecard"><img id="meImg" alt=""><div><b id="meName"></b><div class="life"><i id="lifeBar"></i><span id="lifeTxt"></span></div></div></div></div>
  <div class="hide" id="lob"></div>
  <div class="acts" id="acts">
   <button id="bRep" type="button"></button>
@@ -451,12 +451,12 @@ input,select{font:inherit;font-size:16px;color:var(--ink);background:rgba(0,0,0,
 <div id="scare" class="hide"></div>
 <div id="flash"></div>
 
-<link rel="stylesheet" href="css/ui.css">
-<script src="js/rules.js"></script>
-<script src="js/net.js"></script>
-<script src="js/art.js"></script>
-<script src="js/icons.js"></script>
-<script src="js/game.js"></script>
+<link rel="stylesheet" href="css/ui.css?v=13">
+<script src="js/rules.js?v=13"></script>
+<script src="js/net.js?v=13"></script>
+<script src="js/art.js?v=13"></script>
+<script src="js/icons.js?v=13"></script>
+<script src="js/game.js?v=13"></script>
 <script>if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude/.test(location.host)){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}</script>
 </body>
 </html>
